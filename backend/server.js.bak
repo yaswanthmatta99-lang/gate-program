@@ -1,0 +1,947 @@
+const express = require("express");
+const sqlite3 = require("sqlite3").verbose();
+const bodyParser = require("body-parser");
+const cors = require("cors");
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+
+// Enable debug logging
+const debug = require('debug')('app:server');
+process.on('uncaughtException', (err) => {
+    console.error('Uncaught Exception:', err);
+    process.exit(1);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+// Configure multer for file uploads
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        const uploadDir = path.join(__dirname, '../forentend/uploads');
+        if (!fs.existsSync(uploadDir)) {
+            fs.mkdirSync(uploadDir, { recursive: true });
+        }
+        cb(null, uploadDir);
+    },
+    filename: function (req, file, cb) {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+    }
+});
+
+// Configure multer for file uploads with minimal restrictions for testing
+const upload = multer({ 
+    storage: storage,
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit for testing
+    fileFilter: function (req, file, cb) {
+        // Log file info for debugging
+        console.log('Processing file upload:', {
+            fieldname: file.fieldname,
+            originalname: file.originalname,
+            mimetype: file.mimetype,
+            size: file.size,
+            extname: path.extname(file.originalname).toLowerCase()
+        });
+        
+        // For testing, accept all files
+        return cb(null, true);
+        
+        /* Production code (commented out for now)
+        const filetypes = /jpeg|jpg|png|pdf|doc|docx|txt/;
+        const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
+        const mimetype = filetypes.test(file.mimetype);
+        
+        if (mimetype && extname) {
+            return cb(null, true);
+        } else {
+            console.log('File upload rejected. File info:', {
+                originalname: file.originalname,
+                mimetype: file.mimetype,
+                extname: path.extname(file.originalname).toLowerCase()
+            });
+            cb('Error: Only document (PDF, DOC, DOCX, TXT) and image (JPG, PNG) files are allowed!');
+        }
+        */
+    }
+});
+
+const app = express();
+const PORT = 4000;
+
+// Enable CORS for all routes
+app.use((req, res, next) => {
+    res.header('Access-Control-Allow-Origin', '*');
+    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+    res.header('Access-Control-Allow-Credentials', true);
+    
+    // Handle preflight requests
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+    
+    next();
+});
+
+// Middleware
+app.use(bodyParser.json());
+app.use(bodyParser.urlencoded({ extended: true }));
+
+// API Routes - Must come before static file serving
+
+// Admin: View all candidates
+app.get("/admin/candidates", (req, res) => {
+    // Set JSON content type
+    res.setHeader('Content-Type', 'application/json');
+    
+    // Handle preflight request
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+    
+    console.log('Fetching candidates with search term:', req.query.search || 'none');
+    
+    // Now fetch the candidates with queue information
+    const searchTerm = req.query.search || '';
+    let query = `
+                SELECT 
+                    c.id,
+                    c.registration_number,
+                    c.name,
+                    c.email,
+                    c.phone,
+                    c.course,
+                    c.qualification,
+                    c.year_of_passout as yearOfPassout,
+                    c.reference,
+                    c.status,
+                    iq.position as queue_position,
+                    (SELECT COUNT(*) FROM interview_queue WHERE status = 'waiting') as total_in_queue,
+                    c.position as applied_position,
+                    c.purpose,
+                    c.resume_path as resumePath,
+                    c.photo_path as photoPath,
+                    c.created_at as createdAt,
+                    c.status_updated_at as statusUpdatedAt,
+                    CASE 
+                        WHEN iq.position = 1 AND c.status = 'pending' THEN 'Next in line'
+                        WHEN c.status = 'pending' AND iq.position > 0 THEN 'Position: ' || iq.position || ' of ' || (SELECT COUNT(*) FROM interview_queue WHERE status = 'waiting')
+                        WHEN c.status = 'approved' THEN 'In Progress'
+                        WHEN c.status = 'completed' THEN 'Completed'
+                        WHEN c.status = 'rejected' THEN 'Rejected'
+                        WHEN c.status = 'hold' THEN 'On Hold'
+                        ELSE 'Pending Review'
+                    END as queue_status
+                FROM candidates c
+                LEFT JOIN interview_queue iq ON c.id = iq.candidate_id
+            `;
+            
+            const params = [];
+            
+            if (searchTerm) {
+                query += ` WHERE c.name LIKE ? OR c.registration_number LIKE ? OR c.email LIKE ?`;
+                const searchPattern = `%${searchTerm}%`;
+                params.push(searchPattern, searchPattern, searchPattern);
+            }
+            
+            query += ` ORDER BY 
+                CASE 
+                    WHEN c.status = 'approved' THEN 1
+                    WHEN c.status = 'pending' AND iq.position IS NOT NULL THEN 2
+                    WHEN c.status = 'hold' THEN 3
+                    WHEN c.status = 'rejected' THEN 4
+                    WHEN c.status = 'completed' THEN 5
+                    ELSE 6
+                END,
+                iq.position,
+                c.created_at`;
+            
+            db.all(query, params, (err, rows) => {
+                if (err) {
+                    console.error('Error fetching candidates:', err);
+                    return res.status(500).json({ error: 'Failed to fetch candidates' });
+                }
+                
+                // Calculate queue position for pending candidates
+                const pendingCandidates = rows.filter(c => c.status === 'pending' && c.queue_position);
+                const totalInQueue = pendingCandidates.length;
+                
+                // Add queue position information to each candidate
+                const candidatesWithQueueInfo = rows.map(candidate => ({
+                    ...candidate,
+                    queue_info: {
+                        position: candidate.queue_position || null,
+                        total_in_queue: totalInQueue,
+                        candidates_ahead: candidate.queue_position ? candidate.queue_position - 1 : null,
+                        status: candidate.queue_status
+                    }
+                }));
+                
+                res.json(candidatesWithQueueInfo);
+            });
+        });
+    });
+});
+
+// Check application status by registration number
+app.get("/check-status/:regNo", (req, res) => {
+    let { regNo } = req.params;
+    
+    // Remove any non-numeric characters from the registration number
+    regNo = regNo.replace(/\D/g, '');
+    
+    // Validate that we have a 4-digit number
+    if (!/^\d{4}$/.test(regNo)) {
+        return res.status(400).json({ 
+            success: false, 
+            error: 'Invalid registration number format. Please enter a 4-digit number.' 
+        });
+    }
+    
+    db.get(
+        `SELECT 
+            registration_number as regNo,
+            name,
+            status,
+            status_updated_at as statusUpdatedAt,
+            created_at as appliedOn
+        FROM candidates 
+        WHERE registration_number = ?`, 
+        [regNo],
+        (err, row) => {
+            if (err) {
+                console.error('Error checking status:', err);
+                return res.status(500).json({ 
+                    success: false, 
+                    error: 'Error checking application status' 
+                });
+            }
+            
+            if (!row) {
+                return res.status(404).json({ 
+                    success: false, 
+                    error: 'No application found with this registration number' 
+                });
+            }
+            
+            res.json({
+                success: true,
+                ...row
+            });
+        }
+    );
+});
+
+// Candidate Enrollment
+app.post("/register", upload.fields([
+    { name: 'resume', maxCount: 1 },
+    { name: 'photo', maxCount: 1 }
+]), (req, res) => {
+    // Set CORS headers
+    res.header('Access-Control-Allow-Origin', '*');
+    res.header('Access-Control-Allow-Methods', 'POST');
+    res.header('Access-Control-Allow-Headers', 'Content-Type');
+    
+    // Handle preflight
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+    try {
+        console.log('Received registration request:', {
+            body: req.body,
+            files: req.files
+        });
+
+        // Generate the 4-digit registration number
+        generateRegNo((err, regNo) => {
+            if (err) {
+                console.error('Error generating registration number:', err);
+                return res.status(500).json({ 
+                    success: false, 
+                    error: 'Failed to generate registration number',
+                    details: err.message
+                });
+            }
+            
+            // Ensure the registration number is a 4-digit string
+            if (!/^\d{4}$/.test(regNo)) {
+                console.error('Invalid registration number format:', regNo);
+                return res.status(500).json({
+                    success: false,
+                    error: 'Invalid registration number format'
+                });
+            }
+            
+            // ... rest of the code remains the same ...
+        });
+    } catch (err) {
+        console.error('Error processing registration:', err);
+        return res.status(500).json({ 
+            success: false, 
+            error: 'Error processing registration' 
+        });
+    }
+});
+
+// Serve static files from the frontend directory
+app.use(express.static(path.join(__dirname, '../frontend'), {
+    setHeaders: (res, path) => {
+        // Set proper content-type for .js files
+        if (path.endsWith('.js')) {
+            res.set('Content-Type', 'application/javascript');
+        }
+    },
+    // Don't serve index.html for API routes
+    index: false
+}));
+
+// Serve the main HTML file for the root route
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, '../frontend/index.html'));
+});
+
+// Serve the admin HTML file for the admin route
+app.get('/admin', (req, res) => {
+    res.sendFile(path.join(__dirname, '../frontend/admin.html'));
+});
+
+// Handle 404 for all other routes
+app.use((req, res, next) => {
+    // Skip API routes
+    if (req.path.startsWith('/api/') || req.path === '/register') {
+        return next();
+    }
+    
+    // If the request has a file extension, it's a 404
+    if (req.path.includes('.')) {
+        return res.status(404).send('Not found');
+    }
+    
+    // Otherwise, serve index.html for SPA routing
+    res.sendFile(path.join(frontendPath, 'index.html'));
+});
+
+// Database
+const db = new sqlite3.Database("./database.db", (err) => {
+    if (err) {
+        console.error('Database connection error:', err);
+        process.exit(1);
+    }
+    console.log('Connected to SQLite database');
+});
+
+db.on('trace', (sql) => {
+    debug('SQL:', sql);
+});
+
+db.on('error', (err) => {
+    console.error('Database error:', err);
+});
+
+// Create tables
+db.serialize(() => {
+    // Candidates table
+    db.run(`
+    CREATE TABLE IF NOT EXISTS candidates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        registration_number TEXT UNIQUE,
+        name TEXT,
+        email TEXT,
+        phone TEXT,
+        course TEXT,
+        qualification TEXT,
+        year_of_passout INTEGER,
+        reference TEXT,
+        position TEXT,
+        purpose TEXT,
+        resume_path TEXT,
+        photo_path TEXT,
+        status TEXT DEFAULT 'pending',
+        status_updated_at TIMESTAMP,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`);
+
+    // Interview queue table
+    db.run(`
+    CREATE TABLE IF NOT EXISTS interview_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        candidate_id INTEGER UNIQUE,
+        position INTEGER,
+        status TEXT DEFAULT 'waiting',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE
+    )`);
+});
+
+// Generate 4-digit Registration Number
+function generateRegNo(callback) {
+    // Find the highest 4-digit registration number
+    db.get(
+        'SELECT registration_number FROM candidates WHERE registration_number GLOB "[0-9][0-9][0-9][0-9]" ORDER BY registration_number DESC LIMIT 1',
+        [],
+        (err, row) => {
+            if (err) return callback(err);
+            
+            let nextNumber = 1;
+            if (row && row.registration_number) {
+                // Get the number and increment
+                const lastNumber = parseInt(row.registration_number, 10);
+                nextNumber = lastNumber + 1;
+                
+                // If we've reached 9999, start recycling numbers by finding the first available one
+                if (nextNumber > 9999) {
+                    db.get(
+                        'SELECT MIN(t1.registration_number + 1) as next_available ' +
+                        'FROM candidates t1 ' +
+                        'LEFT JOIN candidates t2 ON t1.registration_number + 1 = t2.registration_number ' +
+                        'WHERE t2.registration_number IS NULL ' +
+                        'AND t1.registration_number < 9999',
+                        [],
+                        (err, result) => {
+                            if (err || !result || !result.next_available) {
+                                // If no gaps found, return an error
+                                return callback(new Error('No available 4-digit registration numbers'));
+                            }
+                            const paddedNumber = result.next_available.toString().padStart(4, '0');
+                            callback(null, paddedNumber);
+                        }
+                    );
+                    return;
+                }
+            }
+            
+            // Format as 4-digit string with leading zeros
+            const paddedNumber = nextNumber.toString().padStart(4, '0');
+            callback(null, paddedNumber);
+        }
+    );
+}
+
+// Check application status by registration number
+app.get("/check-status/:regNo", (req, res) => {
+    let { regNo } = req.params;
+    
+    // Remove any non-numeric characters from the registration number
+    regNo = regNo.replace(/\D/g, '');
+    
+    // Validate that we have a 4-digit number
+    if (!/^\d{4}$/.test(regNo)) {
+        return res.status(400).json({ 
+            success: false, 
+            error: 'Invalid registration number format. Please enter a 4-digit number.' 
+        });
+    }
+    
+    db.get(
+        `SELECT 
+            registration_number as regNo,
+            name,
+            status,
+            status_updated_at as statusUpdatedAt,
+            created_at as appliedOn
+        FROM candidates 
+        WHERE registration_number = ?`, 
+        [regNo],
+        (err, row) => {
+            if (err) {
+                console.error('Error checking status:', err);
+                return res.status(500).json({ 
+                    success: false, 
+                    error: 'Error checking application status' 
+                });
+            }
+            
+            if (!row) {
+                return res.status(404).json({ 
+                    success: false, 
+                    error: 'No application found with this registration number' 
+                });
+            }
+            
+            res.json({
+                success: true,
+                ...row
+            });
+        }
+    );
+});
+
+// Serve uploaded files
+app.use('/uploads', express.static(path.join(__dirname, '../frontend/uploads')));
+
+// Candidate Enrollment
+app.post("/register", upload.fields([
+    { name: 'resume', maxCount: 1 },
+    { name: 'photo', maxCount: 1 }
+]), (req, res) => {
+    // Set CORS headers
+    res.header('Access-Control-Allow-Origin', '*');
+    res.header('Access-Control-Allow-Methods', 'POST');
+    res.header('Access-Control-Allow-Headers', 'Content-Type');
+    
+    // Handle preflight
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+    try {
+        console.log('Received registration request:', {
+            body: req.body,
+            files: req.files
+        });
+
+        // Generate the 4-digit registration number
+        console.log('Generating registration number...');
+        generateRegNo((err, regNo) => {
+            if (err) {
+                console.error('Error generating registration number:', err);
+                return res.status(500).json({ 
+                    success: false, 
+                    error: 'Failed to generate registration number',
+                    details: err.message
+                });
+            }
+            
+            // Ensure the registration number is a 4-digit string
+            if (!/^\d{4}$/.test(regNo)) {
+                console.error('Invalid registration number format:', regNo);
+                return res.status(500).json({
+                    success: false,
+                    error: 'Invalid registration number format'
+                });
+            }
+            
+            console.log('Generated registration number:', regNo);
+        
+            const { 
+                name, 
+                email, 
+                phone, 
+                course, 
+                qualification, 
+                yearOfPassout, 
+                reference, 
+                position, 
+                purpose 
+            } = req.body;
+
+            console.log('Processing registration for:', { name, email, regNo });
+
+            // Get file paths
+            const resumePath = req.files && req.files['resume'] && req.files['resume'][0] 
+                ? `/uploads/${req.files['resume'][0].filename}` 
+                : null;
+                
+            const photoPath = req.files && req.files['photo'] && req.files['photo'][0]
+                ? `/uploads/${req.files['photo'][0].filename}`
+                : null;
+
+        console.log('File paths:', { resumePath, photoPath });
+
+            console.log('Starting database transaction...');
+            // Start a transaction
+        db.serialize(() => {
+            db.run('BEGIN TRANSACTION');
+            
+            function rollbackAndRespond(err) {
+                console.error('Error in transaction:', err);
+                db.run('ROLLBACK');
+                return res.status(500).json({
+                    success: false,
+                    error: 'Registration failed',
+                    details: process.env.NODE_ENV === 'development' ? err.message : undefined
+                });
+            }
+                // First, check if registration number already exists
+                db.get('SELECT id FROM candidates WHERE registration_number = ?', [regNo], (err, row) => {
+                    if (err) {
+                        console.error('Error checking for existing registration number:', err);
+                        return res.status(500).json({ success: false, error: 'Database error' });
+                    }
+                    
+                    if (row) {
+                        // If registration number exists, generate a new one
+                        console.log('Registration number already exists, generating new one...');
+                        return generateRegNo((err, newRegNo) => {
+                            if (err) {
+                                console.error('Error generating new registration number:', err);
+                                return res.status(500).json({ success: false, error: 'Failed to generate registration number' });
+                            }
+                            regNo = newRegNo;
+                            console.log('New registration number generated:', regNo);
+                            insertCandidate();
+                        });
+                    }
+                    
+                    // If we get here, the registration number is unique
+                    insertCandidate();
+                });
+                
+                function insertCandidate() {
+                    // Insert candidate with registration number
+                    console.log('Inserting candidate with registration number:', regNo);
+                    const stmt = db.prepare(`
+                        INSERT INTO candidates (
+                            registration_number,
+                            name, email, phone, course, 
+                            qualification, year_of_passout, reference, 
+                            position, purpose, resume_path, photo_path
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    `);
+
+                stmt.run(
+                    regNo,
+                    name, 
+                    email, 
+                    phone, 
+                    course, 
+                    qualification,
+                    yearOfPassout || null,
+                    reference || null,
+                    position,
+                    purpose,
+                    resumePath,
+                    photoPath,
+                    function(err) {
+                        if (err) {
+                        console.error('Database error during insert:', err);
+                        console.error('Error details:', {
+                            code: err.code,
+                            message: err.message,
+                            stack: err.stack
+                        });
+                        // Clean up uploaded files if database operation fails
+                        if (resumePath) {
+                            console.log('Cleaning up uploaded resume file:', resumePath);
+                            fs.unlink(path.join(__dirname, '../forentend', resumePath), 
+                                (unlinkErr) => unlinkErr && console.error('Error deleting resume file:', unlinkErr));
+                            }
+                            if (photoPath) {
+                                fs.unlink(path.join(__dirname, '../forentend', photoPath), 
+                                    (unlinkErr) => unlinkErr && console.error('Error deleting photo file:', unlinkErr));
+                            }
+                            return res.status(500).json({ 
+                                success: false,
+                                error: 'Failed to register candidate',
+                                details: process.env.NODE_ENV === 'development' ? err.message : undefined
+                            });
+                        }
+
+                        const candidateId = this.lastID;
+                        console.log(`Successfully registered ${name} with ID ${candidateId}`);
+                        
+                        // Add to interview queue
+                        db.serialize(() => {
+                            // First, get the next position
+                            db.get('SELECT COALESCE(MAX(position), 0) as max_pos FROM interview_queue', [], (err, row) => {
+                                if (err) {
+                                    console.error('Error getting max position:', err);
+                                    return res.status(500).json({ success: false, error: 'Failed to get queue position' });
+                                }
+                                
+                                const nextPosition = (row && row.max_pos) ? row.max_pos + 1 : 1;
+                                
+                                // Then insert the new candidate into the queue
+                                db.run(
+                                    'INSERT INTO interview_queue (candidate_id, position) VALUES (?, ?)',
+                                    [candidateId, nextPosition],
+                                    function(err) {
+                                        if (err) {
+                                            console.error('Error adding to interview queue:', err);
+                                            return res.status(500).json({ 
+                                                success: false, 
+                                                error: 'Failed to add to interview queue' 
+                                            });
+                                        }
+                                        
+                                        // Get the total count in queue
+                                        db.get('SELECT COUNT(*) as count FROM interview_queue', [], (err, countRow) => {
+                                            stmt.finalize((err) => {
+                        if (err) {
+                            console.error('Error finalizing statement:', err);
+                            return res.status(500).json({ success: false, error: 'Database error' });
+                        }
+                        console.log('Candidate inserted successfully with registration number:', regNo);
+                    });
+                                            
+                                            if (err) {
+                                                console.error('Error getting queue count:', err);
+                                                // Continue with response even if count fails
+                                            }
+                                            
+                                            console.log('Registration successful:', { 
+                                                registration_number: regNo,
+                                                queue_position: nextPosition,
+                                                total_in_queue: countRow ? countRow.count : 1
+                                            });
+                                            
+                                            // Return the registration details
+                                            // Get the final queue position
+                                            db.get('SELECT COUNT(*) as count FROM interview_queue', [], (err, countRow) => {
+                                                if (err) {
+                                                    console.error('Error getting final queue count:', err);
+                                                    // Continue with response even if count fails
+                                                }
+                                                
+                                                const response = {
+                                                    success: true,
+                                                    message: "Registration successful",
+                                                    registration_number: regNo,
+                                                    queue_position: nextPosition,
+                                                    total_in_queue: countRow ? countRow.count : 1,
+                                                    candidates_ahead: nextPosition - 1
+                                                };
+                                                console.log('Sending registration response:', response);
+                                                res.json(response);
+                                            });
+                                        });
+                                    }
+                                );
+                            });
+                        });
+                    }
+                );
+            }); // End of transaction
+        });
+    } catch (error) {
+        console.error('Unexpected error in registration:', error);
+        res.status(500).json({
+            success: false,
+            error: 'An unexpected error occurred',
+            details: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
+    }
+});
+
+// Update candidate status
+app.post("/admin/candidates/:id/status", express.json(), (req, res) => {
+    const { id } = req.params;
+    const { status } = req.body;
+    
+    console.log('Received status update request:', { id, status });
+    
+    if (!['pending', 'approved', 'rejected', 'hold', 'completed'].includes(status)) {
+        return res.status(400).json({ success: false, error: 'Invalid status' });
+    }
+    
+    // Start a transaction
+    db.serialize(() => {
+        // Update candidate status
+        db.run(
+            'UPDATE candidates SET status = ?, status_updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            [status, id],
+            function(err) {
+                if (err) {
+                    console.error('Error updating status:', err);
+                    return res.status(500).json({ success: false, error: 'Failed to update status' });
+                }
+                
+                if (this.changes === 0) {
+                    return res.status(404).json({ success: false, error: 'Candidate not found' });
+                }
+                
+                // If status is completed, remove from queue
+                if (status === 'completed' || status === 'rejected') {
+                    db.run(
+                        'DELETE FROM interview_queue WHERE candidate_id = ?',
+                        [id],
+                        function(err) {
+                            if (err) {
+                                console.error('Error removing from queue:', err);
+                                // Continue with response even if queue update fails
+                            }
+                            
+                            // Update positions of remaining candidates
+                            db.run(
+                                `UPDATE interview_queue 
+                                 SET position = position - 1 
+                                 WHERE position > (SELECT COALESCE(MAX(position), 0) FROM interview_queue WHERE candidate_id = ?) - 1`,
+                                [id],
+                                function(err) {
+                                    if (err) {
+                                        console.error('Error updating queue positions:', err);
+                                    }
+                                    
+                                    sendStatusResponse();
+                                }
+                            );
+                        }
+                    );
+                } else {
+                    sendStatusResponse();
+                }
+            }
+        );
+    });
+    
+    function sendStatusResponse() {
+        // Get updated queue information
+        db.get(
+            `SELECT 
+                c.*, 
+                q.position as queue_position,
+                (SELECT COUNT(*) FROM interview_queue) as total_in_queue
+             FROM candidates c
+             LEFT JOIN interview_queue q ON c.id = q.candidate_id
+             WHERE c.id = ?`,
+            [id],
+            (err, row) => {
+                if (err) {
+                    console.error('Error getting queue info:', err);
+                    // Still send success response with basic info
+                    return res.json({ 
+                        success: true, 
+                        message: 'Status updated successfully',
+                        status,
+                        status_updated_at: new Date().toISOString()
+                    });
+                }
+                
+                res.json({ 
+                    success: true, 
+                    message: 'Status updated successfully',
+                    status,
+                    status_updated_at: new Date().toISOString(),
+                    queue_position: row ? row.queue_position : null,
+                    total_in_queue: row ? row.total_in_queue : 0
+                });
+            }
+        );
+    }
+});
+
+// Get queue position for a candidate
+app.get("/queue/position/:regNo", (req, res) => {
+    const { regNo } = req.params;
+    
+    db.get(
+        `SELECT 
+            c.id,
+            c.registration_number,
+            c.name,
+            q.position as queue_position,
+            (SELECT COUNT(*) FROM interview_queue) as total_in_queue
+         FROM candidates c
+         LEFT JOIN interview_queue q ON c.id = q.candidate_id
+         WHERE c.registration_number = ?`,
+        [regNo],
+        (err, row) => {
+            if (err) {
+                console.error('Error getting queue position:', err);
+                return res.status(500).json({ success: false, error: 'Failed to get queue position' });
+            }
+            
+            if (!row) {
+                return res.status(404).json({ success: false, error: 'Candidate not found' });
+            }
+            
+            res.json({
+                success: true,
+                registration_number: row.registration_number,
+                name: row.name,
+                queue_position: row.queue_position,
+                total_in_queue: row.total_in_queue,
+                candidates_ahead: row.queue_position ? row.queue_position - 1 : 0
+            });
+        }
+
+// Admin: View all candidates
+app.get("/admin/candidates", (req, res) => {
+    // First, update the queue positions to ensure they're in the correct order
+    db.serialize(() => {
+        // Update the queue positions based on creation time
+        db.run(`
+            WITH OrderedQueue AS (
+                SELECT id, ROW_NUMBER() OVER (ORDER BY created_at) as new_position
+                FROM interview_queue
+                WHERE status = 'waiting'
+                ORDER BY created_at
+            )
+            UPDATE interview_queue
+            SET position = (
+                SELECT new_position
+                FROM OrderedQueue
+                WHERE OrderedQueue.id = interview_queue.id
+            )
+            WHERE id IN (SELECT id FROM OrderedQueue);
+        `, (err) => {
+            if (err) {
+                console.error('Error updating queue positions:', err);
+                // Continue execution even if there's an error updating positions
+            }
+            
+            // Now fetch the candidates with updated queue information
+            db.all(`
+                SELECT 
+                    c.id,
+                    c.registration_number,
+                    c.name,
+                    c.email,
+                    c.phone,
+                    c.course,
+                    c.qualification,
+                    c.year_of_passout as yearOfPassout,
+                    c.reference,
+                    c.status,
+                    iq.position as queue_position,
+                    (SELECT COUNT(*) FROM interview_queue WHERE status = 'waiting') as total_in_queue,
+                    c.position as applied_position,
+                    c.purpose,
+                    c.resume_path as resumePath,
+                    c.photo_path as photoPath,
+                    c.created_at as createdAt,
+                    c.status_updated_at as statusUpdatedAt,
+                    CASE 
+                        WHEN iq.position = 1 AND c.status = 'pending' THEN 'Next in line'
+                        WHEN c.status = 'pending' AND iq.position > 0 THEN CONCAT('Position: ', iq.position, ' of ', (SELECT COUNT(*) FROM interview_queue WHERE status = 'waiting'))
+                        WHEN c.status = 'approved' THEN 'In Progress'
+                        WHEN c.status = 'completed' THEN 'Completed'
+                        WHEN c.status = 'rejected' THEN 'Rejected'
+                        WHEN c.status = 'hold' THEN 'On Hold'
+                        ELSE 'Pending Review'
+                    END as queue_status
+                FROM candidates c
+                LEFT JOIN interview_queue iq ON c.id = iq.candidate_id
+                ORDER BY 
+                    CASE 
+                        WHEN c.status = 'approved' THEN 1
+                        WHEN c.status = 'pending' AND iq.position IS NOT NULL THEN 2
+                        WHEN c.status = 'hold' THEN 3
+                        WHEN c.status = 'rejected' THEN 4
+                        WHEN c.status = 'completed' THEN 5
+                        ELSE 6
+                    END,
+                    iq.position,
+                    c.created_at
+            `, (err, rows) => {
+                if (err) {
+                    console.error('Error fetching candidates:', err);
+                    return res.status(500).json({ error: 'Failed to fetch candidates' });
+                }
+                
+                // Calculate queue position for pending candidates
+                const pendingCandidates = rows.filter(c => c.status === 'pending' && c.queue_position);
+                const totalInQueue = pendingCandidates.length;
+                
+                // Add queue position information to each candidate
+                const candidatesWithQueueInfo = rows.map(candidate => ({
+                    ...candidate,
+                    queue_info: {
+                        position: candidate.queue_position || null,
+                        total_in_queue: totalInQueue,
+                        candidates_ahead: candidate.queue_position ? candidate.queue_position - 1 : null,
+                        status: candidate.queue_status
+                    }
+                }));
+                
+                res.json(candidatesWithQueueInfo);
+            });
+        });
+    });
+});
+
+app.listen(PORT, () => {
+    console.log(`Server running at http://localhost:${PORT}`);
+});

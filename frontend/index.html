@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candidate Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #4338ca;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-300: #d1d5db;
+            --gray-600: #4b5563;
+            --gray-700: #374151;
+            --gray-800: #1f2937;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --radius: 0.5rem;
+            --transition: all 0.2s ease-in-out;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            line-height: 1.6;
+            color: var(--gray-800);
+            background-color: #f9fafb;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+            padding: 1.5rem 0;
+            position: relative;
+        }
+
+        header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100px;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), #7c3aed);
+            border-radius: 2px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--gray-800);
+            margin-bottom: 0.5rem;
+            background: linear-gradient(90deg, var(--primary), #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: inline-block;
+        }
+
+        .subtitle {
+            color: var(--gray-600);
+            font-size: 1.1rem;
+            font-weight: 400;
+        }
+
+        .card {
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            transition: var(--transition);
+            border: 1px solid var(--gray-200);
+        }
+
+        .card:hover {
+            box-shadow: var(--shadow-lg);
+            transform: translateY(-2px);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--gray-200);
+        }
+
+        .card-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), #7c3aed);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 1rem;
+            color: white;
+            font-size: 1.25rem;
+        }
+
+        .card-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--gray-800);
+            margin: 0;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--gray-700);
+            margin-bottom: 0.5rem;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            font-size: 1rem;
+            font-family: inherit;
+            border: 1px solid var(--gray-300);
+            border-radius: var(--radius);
+            transition: var(--transition);
+            background-color: white;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        textarea.form-control {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 500;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: var(--transition);
+            text-decoration: none;
+        }
+
+        .btn i {
+            margin-right: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+
+        .btn-block {
+            display: block;
+            width: 100%;
+        }
+
+        .btn-check {
+            background: var(--gray-600);
+            color: white;
+        }
+
+        .btn-check:hover {
+            background: var(--gray-700);
+            transform: translateY(-1px);
+        }
+
+        .status-card {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            border-radius: var(--radius);
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .status-pending {
+            background-color: #fffbeb;
+            border-left: 4px solid #f59e0b;
+        }
+
+        .status-approved {
+            background-color: #ecfdf5;
+            border-left: 4px solid #10b981;
+        }
+
+        .status-rejected {
+            background-color: #fef2f2;
+            border-left: 4px solid #ef4444;
+        }
+
+        .status-hold {
+            background-color: #eff6ff;
+            border-left: 4px solid var(--primary);
+        }
+
+        .status-not-found {
+            background-color: #f9fafb;
+            border-left: 4px solid var(--gray-400);
+        }
+
+        .status-message {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+        }
+
+        .status-message i {
+            margin-right: 0.5rem;
+        }
+
+        .status-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .detail-item {
+            background: white;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .detail-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--gray-600);
+            margin-bottom: 0.25rem;
+            display: block;
+        }
+
+        .detail-value {
+            font-weight: 500;
+            color: var(--gray-800);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.35em 0.65em;
+            font-size: 0.75em;
+            font-weight: 600;
+            line-height: 1;
+            text-align: center;
+            white-space: nowrap;
+            vertical-align: baseline;
+            border-radius: 50rem;
+            text-transform: capitalize;
+        }
+
+        .badge i {
+            margin-right: 0.25rem;
+        }
+
+        .badge-pending {
+            color: #92400e;
+            background-color: #fef3c7;
+        }
+
+        .badge-approved {
+            color: #065f46;
+            background-color: #d1fae5;
+        }
+
+        .badge-rejected {
+            color: #991b1b;
+            background-color: #fee2e2;
+        }
+
+        .badge-hold {
+            color: #1e40af;
+            background-color: #dbeafe;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .status-details {
+                grid-template-columns: 1fr;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+        }
+
+        .result-message {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: var(--radius);
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .success {
+            background-color: #ecfdf5;
+            color: #065f46;
+            border-left: 4px solid #10b981;
+            display: block;
+        }
+
+        .error {
+            background-color: #fef2f2;
+            color: #991b1b;
+            border-left: 4px solid #ef4444;
+            display: block;
+        }
+
+        .file-upload {
+            position: relative;
+            margin-bottom: 1rem;
+        }
+
+        .file-upload-input {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .file-upload-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem 1rem;
+            background-color: white;
+            border: 1px dashed var(--gray-300);
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .file-upload-label:hover {
+            border-color: var(--primary);
+            background-color: #f8fafc;
+        }
+
+        .file-upload-text {
+            color: var(--gray-600);
+            font-size: 0.875rem;
+        }
+
+        .file-upload-icon {
+            color: var(--gray-400);
+        }
+
+        .file-name {
+            margin-top: 0.5rem;
+            font-size: 0.875rem;
+            color: var(--gray-600);
+            display: flex;
+            align-items: center;
+        }
+
+        .file-name i {
+            margin-right: 0.5rem;
+            color: var(--primary);
+        }
+
+        /* Status Card Styles */
+        .status-card {
+            margin-top: 1.5rem;
+            border-radius: var(--radius);
+            overflow: hidden;
+            display: none;
+            background: white;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .status-message {
+            padding: 1rem 1.5rem;
+            background: var(--gray-100);
+            display: flex;
+            align-items: center;
+            font-weight: 500;
+            color: var(--gray-700);
+        }
+
+        .status-message i {
+            margin-right: 0.75rem;
+            color: var(--primary);
+        }
+
+        .status-details {
+            padding: 1.5rem;
+        }
+
+        .status-details-container {
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px dashed var(--gray-200);
+        }
+
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--gray-100);
+        }
+
+        .detail-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .detail-label {
+            font-weight: 500;
+            color: var(--gray-600);
+            font-size: 0.9rem;
+        }
+
+        .detail-value {
+            font-weight: 500;
+            color: var(--gray-800);
+            text-align: right;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.35em 0.65em;
+            font-size: 0.75em;
+            font-weight: 600;
+            line-height: 1;
+            text-align: center;
+            white-space: nowrap;
+            vertical-align: baseline;
+            border-radius: 50rem;
+            text-transform: capitalize;
+        }
+
+        .badge-pending {
+            color: #b45309;
+            background-color: #fef3c7;
+        }
+
+        .badge-approved {
+            color: #065f46;
+            background-color: #d1fae5;
+        }
+
+        .badge-completed {
+            color: #1e40af;
+            background-color: #dbeafe;
+        }
+
+        .badge-rejected {
+            color: #991b1b;
+            background-color: #fee2e2;
+        }
+
+        .badge-hold {
+            color: #92400e;
+            background-color: #fef3c7;
+        }
+
+        /* Queue Status Styles */
+        .queue-status {
+            background: rgba(99, 102, 241, 0.05);
+            border-radius: var(--radius);
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border-left: 3px solid var(--primary);
+        }
+        
+        .queue-position,
+        .queue-ahead,
+        .queue-message {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            font-size: 0.95rem;
+        }
+        
+        .queue-position i,
+        .queue-ahead i,
+        .queue-message i {
+            width: 24px;
+            color: var(--primary);
+            margin-right: 0.75rem;
+            text-align: center;
+        }
+        
+        .queue-position {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--gray-800);
+            margin-bottom: 0.75rem;
+        }
+        
+        .queue-ahead {
+            font-weight: 500;
+            color: var(--gray-700);
+            margin-bottom: 1rem;
+        }
+        
+        .queue-message {
+            background: rgba(255, 255, 255, 0.7);
+            padding: 0.75rem;
+            border-radius: calc(var(--radius) - 0.2rem);
+            font-size: 0.9rem;
+            color: var(--gray-700);
+            margin-bottom: 0;
+        }
+        
+        .queue-status-message {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius);
+            font-weight: 500;
+            margin-bottom: 1rem;
+        }
+        
+        .queue-status-message i {
+            margin-right: 0.75rem;
+            font-size: 1.2rem;
+        }
+        
+        .queue-status-message.success {
+            background: rgba(16, 185, 129, 0.1);
+            color: #065f46;
+            border-left: 3px solid #10b981;
+        }
+        
+        .queue-status-message.completed {
+            background: rgba(99, 102, 241, 0.1);
+            color: #4f46e5;
+            border-left: 3px solid #4f46e5;
+        }
+        
+        .queue-status-message.rejected {
+            background: rgba(239, 68, 68, 0.1);
+            color: #b91c1c;
+            border-left: 3px solid #ef4444;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .queue-status {
+                padding: 0.75rem;
+            }
+            
+            .queue-position {
+                font-size: 1rem;
+            }
+            
+            .queue-ahead,
+            .queue-message {
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Candidate Portal</h1>
+            <p class="subtitle">Register or check your application status</p>
+        </header>
+
+        <div class="grid">
+            <!-- Status Check Card -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <h2 class="card-title">Check Application Status</h2>
+                </div>
+                
+                <form id="statusForm" onsubmit="checkStatus(event)">
+                    <div class="form-group">
+                        <label for="regNo" class="form-label">Registration Number</label>
+                        <div class="input-group">
+                            <input type="text" 
+                                   id="regNo" 
+                                   name="regNo" 
+                                   class="form-control"
+                                   placeholder="Enter your 4-digit number" 
+                                   pattern="\d{4}" 
+                                   title="Please enter a 4-digit number"
+                                   required>
+                        </div>
+                        <small class="text-muted">Enter the 4-digit number you received after registration</small>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary btn-block">
+                        <i class="fas fa-search"></i> Check Status
+                    </button>
+                </form>
+                
+                <div id="statusResult" class="status-card">
+                    <div class="status-message">
+                        <i class="fas fa-info-circle"></i>
+                        <span>Application Status</span>
+                    </div>
+                    <div class="status-details">
+                        <div class="detail-item">
+                            <span class="detail-label">Name</span>
+                            <div class="detail-value" id="statusName">-</div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Registration No</span>
+                            <div class="detail-value" id="statusRegNo">-</div>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Status</span>
+                            <div class="detail-value">
+                                <span id="statusText" class="badge">-</span>
+                            </div>
+                        </div>
+                        <div id="statusDetails" class="status-details-container">
+                            <!-- Queue status and other details will be inserted here by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+
+        <!-- Registration Form -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon">
+                    <i class="fas fa-user-plus"></i>
+                </div>
+                <h2 class="card-title">New Registration</h2>
+            </div>
+            
+            <form id="registrationForm" onsubmit="register(event)" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="name" class="form-label">Full Name <span class="text-danger">*</span></label>
+                    <input type="text" id="name" name="name" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="email" class="form-label">Email <span class="text-danger">*</span></label>
+                    <input type="email" id="email" name="email" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="phone" class="form-label">Phone <span class="text-danger">*</span></label>
+                    <input type="tel" id="phone" name="phone" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="qualification" class="form-label">Highest Qualification <span class="text-danger">*</span></label>
+                    <input type="text" id="qualification" name="qualification" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="course" class="form-label">Course <span class="text-danger">*</span></label>
+                    <input type="text" id="course" name="course" class="form-control" placeholder="Enter your course" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="yearOfPassout" class="form-label">Year of Pass Out <span class="text-danger">*</span></label>
+                    <input type="number" id="yearOfPassout" name="yearOfPassout" class="form-control" min="1900" max="2099" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="reference" class="form-label">Reference (if any)</label>
+                    <input type="text" id="reference" name="reference" class="form-control">
+                </div>
+                
+                <div class="form-group">
+                    <label for="position" class="form-label">Position Applied For <span class="text-danger">*</span></label>
+                    <input type="text" id="position" name="position" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="purpose" class="form-label">Purpose of Application <span class="text-danger">*</span></label>
+                    <textarea id="purpose" name="purpose" class="form-control" rows="3" required></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Upload Resume <span class="text-danger">*</span></label>
+                    <div class="file-upload">
+                        <input type="file" 
+                               id="resume" 
+                               name="resume" 
+                               class="file-upload-input" 
+                               accept=".pdf,.doc,.docx" 
+                               required>
+                        <label for="resume" class="file-upload-label">
+                            <span class="file-upload-text">Choose a file</span>
+                            <i class="fas fa-cloud-upload-alt file-upload-icon"></i>
+                        </label>
+                        <div id="resumeName" class="file-name">
+                            <i class="fas fa-file-alt"></i>
+                            <span>No file selected</span>
+                        </div>
+                    </div>
+                    <small class="text-muted">Accepted formats: PDF, DOC, DOCX (max 5MB)</small>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Upload Photo <span class="text-danger">*</span></label>
+                    <div class="file-upload">
+                        <input type="file" 
+                               id="photo" 
+                               name="photo" 
+                               class="file-upload-input" 
+                               accept="image/*" 
+                               required>
+                        <label for="photo" class="file-upload-label">
+                            <span class="file-upload-text">Choose a file</span>
+                            <i class="fas fa-cloud-upload-alt file-upload-icon"></i>
+                        </label>
+                        <div id="photoName" class="file-name">
+                            <i class="fas fa-image"></i>
+                            <span>No file selected</span>
+                        </div>
+                    </div>
+                    <small class="text-muted">Accepted formats: JPG, PNG (max 5MB)</small>
+                </div>
+                
+                <button type="submit" class="btn btn-primary btn-block">
+                    <i class="fas fa-paper-plane"></i> Submit Application
+                </button>
+                
+                <div id="result" class="result-message"></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+    // File input handling
+    document.getElementById('resume').addEventListener('change', function(e) {
+        const fileName = e.target.files[0] ? e.target.files[0].name : 'No file selected';
+        document.getElementById('resumeName').innerHTML = `<i class="fas fa-file-alt"></i> <span>${fileName}</span>`;
+    });
+
+    document.getElementById('photo').addEventListener('change', function(e) {
+        const fileName = e.target.files[0] ? e.target.files[0].name : 'No file selected';
+        document.getElementById('photoName').innerHTML = `<i class="fas fa-image"></i> <span>${fileName}</span>`;
+    });
+</script>
+</body>
+</html>

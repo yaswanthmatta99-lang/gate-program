@@ -1,0 +1,23 @@
+body {
+    font-family: Arial;
+    padding: 20px;
+}
+
+input {
+    margin: 5px;
+    padding: 8px;
+    width: 250px;
+}
+
+button {
+    padding: 8px 15px;
+    margin-top: 10px;
+}
+
+table {
+    margin-top: 20px;
+    border-collapse: collapse;
+}
+th, td {
+    padding: 8px;
+}

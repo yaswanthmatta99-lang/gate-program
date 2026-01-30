@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+        }
+        h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .table-container {
+            margin-top: 20px;
+            overflow-x: auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+            text-transform: uppercase;
+            font-size: 0.8em;
+            letter-spacing: 0.5px;
+            position: sticky;
+            top: 0;
+        }
+        
+        tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        tr.first-row {
+            background-color: #e8f4fd;
+        }
+        
+        tr.even-row {
+            background-color: #f8f9fa;
+        }
+        
+        tr.odd-row {
+            background-color: #ffffff;
+        }
+        
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        .status-pending {
+            color: #e67e22;
+            font-weight: bold;
+        }
+        .status-approved {
+            color: #27ae60;
+            font-weight: bold;
+        }
+        .status-rejected {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        .action-btn {
+            padding: 5px 10px;
+            margin: 0 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            color: white;
+            font-weight: bold;
+        }
+        .approve-btn {
+            background-color: #2ecc71;
+        }
+        .approve-btn:hover {
+            background-color: #27ae60;
+        }
+        .hold-btn {
+            background-color: #f39c12;
+        }
+        .hold-btn:hover {
+            background-color: #d68910;
+        }
+        .hold-btn:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .reject-btn {
+            background-color: #e74c3c;
+        }
+        .reject-btn:hover {
+            background-color: #c0392b;
+        }
+        .file-link {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .file-link:hover {
+            text-decoration: underline;
+        }
+        .refresh-btn {
+            padding: 10px 20px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        .refresh-btn:hover {
+            background-color: #2980b9;
+        }
+        
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .search-container {
+            display: flex;
+            gap: 10px;
+            flex: 1;
+            max-width: 500px;
+            margin: 0 15px;
+        }
+        
+        .search-input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .search-btn, .reset-search-btn {
+            padding: 0 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 500;
+        }
+        
+        .search-btn {
+            background-color: #3498db;
+            color: white;
+        }
+        
+        .search-btn:hover {
+            background-color: #2980b9;
+        }
+        
+        .reset-search-btn {
+            background-color: #f1f1f1;
+            color: #555;
+        }
+        
+        .reset-search-btn:hover {
+            background-color: #e0e0e0;
+        }
+        .status-badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            text-transform: capitalize;
+            display: inline-block;
+            min-width: 80px;
+            text-align: center;
+        }
+        
+        .status-pending { background-color: #fef3c7; color: #b45309; }
+        .status-approved { background-color: #d1fae5; color: #065f46; }
+        .status-rejected { background-color: #fee2e2; color: #991b1b; }
+        .status-hold { background-color: #fef3c7; color: #92400e; }
+        .status-completed { background-color: #dbeafe; color: #1e40af; }
+        
+        .queue-info {
+            font-size: 12px;
+            color: #4b5563;
+            margin-top: 4px;
+        }
+        
+        .queue-position {
+            display: inline-block;
+            background-color: #e0f2fe;
+            color: #0369a1;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        
+        .auto-refresh {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: 15px;
+            font-size: 14px;
+        }
+        
+        .auto-refresh-toggle {
+            position: relative;
+            display: inline-block;
+            width: 36px;
+            height: 20px;
+        }
+        
+        .auto-refresh-toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #d1d5db;
+            transition: .4s;
+            border-radius: 20px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 2px;
+            bottom: 2px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: #3b82f6;
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(16px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="admin-header">
+            <h2>Candidate Applications</h2>
+            <div class="search-container">
+                <input type="text" id="searchInput" placeholder="Search by ID, name, or email..." class="search-input">
+                <button onclick="searchCandidates()" class="search-btn">
+                    <i class="fas fa-search"></i>
+                </button>
+                <button onclick="resetSearch()" class="reset-search-btn" id="resetSearchBtn" style="display: none;">
+                    <i class="fas fa-times"></i> Clear Search
+                </button>
+                
+                <div class="auto-refresh">
+                    <span>Auto-refresh:</span>
+                    <label class="auto-refresh-toggle">
+                        <input type="checkbox" id="autoRefreshToggle" onchange="toggleAutoRefresh()">
+                        <span class="slider"></span>
+                    </label>
+                    <span id="refreshStatus">Off</span>
+                </div>
+            </div>
+            <button onclick="loadCandidates()" class="refresh-btn" id="refreshButton">
+                <i class="fas fa-sync-alt"></i> Refresh List
+            </button>
+        </div>
+        <div class="table-container">
+            <div id="lastRefreshed" style="text-align: right; margin: 10px 0; padding: 8px 15px; background-color: #f8f9fa; border-radius: 4px; color: #495057; font-size: 14px; font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                <i class="fas fa-clock" style="margin-right: 5px;"></i>
+                <span id="lastUpdatedTime">Loading...</span>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Reg #</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Course</th>
+                        <th>Position</th>
+                        <th>Status</th>
+                        <th>Resume</th>
+                        <th>Photo</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="candidatesTableBody">
+                    <!-- Candidate rows will be inserted here by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+            // Global variables
+            let candidates = [];
+            let currentPage = 1;
+            const itemsPerPage = 10;
+            let autoRefreshInterval = null;
+            const AUTO_REFRESH_INTERVAL = 5000; // 5 seconds
+            
+            // Load candidates when the page loads
+            document.addEventListener('DOMContentLoaded', function() {
+                console.log('DOM fully loaded, starting to load candidates...');
+                loadCandidates();
+            });
+            
+            // Debug: Log when the script is loaded
+            console.log('Admin script loaded');
+            
+            // Load candidates from the server
+            function loadCandidates(searchTerm = '') {
+                console.log('Loading candidates with search term:', searchTerm);
+                const baseUrl = 'http://localhost:4000';
+                const url = searchTerm 
+                    ? `${baseUrl}/admin/candidates?search=${encodeURIComponent(searchTerm)}&_=${Date.now()}`
+                    : `${baseUrl}/admin/candidates?_=${Date.now()}`; // Cache buster
+                console.log('Current API URL:', url);
+                
+                // Show loading state
+                const refreshBtn = document.getElementById('refreshButton');
+                if (refreshBtn) {
+                    refreshBtn.disabled = true;
+                    refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+                }
+                
+                fetch(url)
+                    .then(async response => {
+                        console.log('Response status:', response.status);
+                        const responseText = await response.text();
+                        console.log('Raw response:', responseText);
+                        
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}, body: ${responseText}`);
+                        }
+                        
+                        try {
+                            return JSON.parse(responseText);
+                        } catch (e) {
+                            console.error('Failed to parse JSON:', e);
+                            console.error('Response text:', responseText);
+                            throw new Error(`Invalid JSON response: ${e.message}`);
+                        }
+                    })
+                    .then(data => {
+                        console.log('Received data:', data);
+                        if (!data) {
+                            throw new Error('No data received from server');
+                        }
+                        
+                        // The server returns an array directly, not wrapped in a 'candidates' property
+                        candidates = Array.isArray(data) ? data : [];
+                        console.log(`Loaded ${candidates.length} candidates`);
+                        
+                        try {
+                            renderCandidates();
+                            
+                            // Update last refreshed time
+                            const now = new Date();
+                            const timeString = now.toLocaleTimeString();
+                            const dateString = now.toLocaleDateString('en-US', { 
+                                year: 'numeric', 
+                                month: 'short', 
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit',
+                                hour12: true
+                            });
+                            
+                            const lastUpdatedEl = document.getElementById('lastUpdatedTime');
+                            if (lastUpdatedEl) {
+                                lastUpdatedEl.textContent = `Last updated: ${dateString} at ${timeString}`;
+                                lastUpdatedEl.style.color = ''; // Reset color if it was red from an error
+                            }
+                            
+                            // If still no candidates, show a message
+                            if (candidates.length === 0) {
+                                console.log('No candidates found in the response');
+                                const tbody = document.getElementById('candidatesTableBody');
+                                if (tbody) {
+                                    tbody.innerHTML = `
+                                        <tr>
+                                            <td colspan="6" style="text-align: center; padding: 20px; color: #6c757d;">
+                                                <i class="fas fa-inbox"></i> No candidates found in the database
+                                            </td>
+                                        </tr>`;
+                                }
+                            }
+                        } catch (renderError) {
+                            console.error('Error rendering candidates:', renderError);
+                            throw new Error('Failed to render candidates: ' + renderError.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error in loadCandidates:', error);
+                        const errorMsg = `Error loading candidates: ${error.message}`;
+                        console.error(errorMsg);
+                        
+                        // Show error in the UI
+                        const tbody = document.getElementById('candidatesTableBody');
+                        if (tbody) {
+                            tbody.innerHTML = `
+                                <tr>
+                                    <td colspan="6" style="color: #dc3545; text-align: center; padding: 20px;">
+                                        <i class="fas fa-exclamation-triangle"></i> ${errorMsg}
+                                    </td>
+                                </tr>`;
+                        }
+                        
+                        // Update last updated with error
+                        const lastUpdatedEl = document.getElementById('lastUpdatedTime');
+                        if (lastUpdatedEl) {
+                            const now = new Date().toLocaleTimeString();
+                            lastUpdatedEl.textContent = `Error at ${now}. Check console for details.`;
+                            lastUpdatedEl.style.color = '#dc3545';
+                        }
+                    })
+                    .finally(() => {
+                        // Restore button state
+                        if (refreshBtn) {
+                            const toggle = document.getElementById('autoRefreshToggle');
+                            if (!toggle || !toggle.checked) {
+                                refreshBtn.innerHTML = '<i class="fas fa-sync-alt"></i> Refresh List';
+                            } else {
+                                refreshBtn.innerHTML = '<i class="fas fa-sync-alt fa-spin"></i> Auto-refreshing';
+                            }
+                            refreshBtn.disabled = false;
+                        }
+                    });
+            }
+            
+            // Render candidates in the table
+            function renderCandidates() {
+                console.log('Rendering candidates...');
+                const tbody = document.getElementById('candidatesTableBody');
+                if (!tbody) {
+                    console.error('Table body not found!');
+                    return;
+                }
+                
+                try {
+                    tbody.innerHTML = '';
+                    
+                    if (!Array.isArray(candidates) || candidates.length === 0) {
+                        console.log('No candidates to display');
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td colspan="6" style="text-align: center; padding: 20px; color: #6c757d;">
+                                <i class="fas fa-inbox"></i> No candidates found in the database
+                            </td>`;
+                        tbody.appendChild(row);
+                        return;
+                    }
+                    
+                    // Sort candidates: approved first, then pending, then others
+                    const sortedCandidates = [...candidates].sort((a, b) => {
+                        if (a.status === 'approved') return -1;
+                        if (b.status === 'approved') return 1;
+                        if (a.status === 'pending') return -1;
+                        if (b.status === 'pending') return 1;
+                        return 0;
+                    });
+                    
+                    console.log(`Rendering ${sortedCandidates.length} candidates`);
+                    
+                    sortedCandidates.forEach((candidate, index) => {
+                        try {
+                            const row = document.createElement('tr');
+                            
+                            // Add a class for even/odd rows and highlight the first row
+                            if (index === 0) {
+                                row.classList.add('first-row');
+                            } else if (index % 2 === 0) {
+                                row.classList.add('even-row');
+                            } else {
+                                row.classList.add('odd-row');
+                            }
+                            
+                            // Safely escape HTML to prevent XSS
+                            const escapeHtml = (unsafe) => {
+                                if (unsafe === null || unsafe === undefined) return '-';
+                                if (typeof unsafe === 'object') return JSON.stringify(unsafe);
+                                return unsafe.toString()
+                                    .replace(/&/g, '&amp;')
+                                    .replace(/</g, '&lt;')
+                                    .replace(/>/g, '&gt;')
+                                    .replace(/"/g, '&quot;')
+                                    .replace(/'/g, '&#039;');
+                            };
+                            
+                            const name = escapeHtml(candidate.name || '');
+                            const regNo = escapeHtml(candidate.registration_number || '');
+                            const status = escapeHtml(candidate.status || 'pending');
+                            const position = escapeHtml(candidate.applied_position || candidate.position || '-');
+                            
+                            let queueInfo = '';
+                            if (candidate.queue_info) {
+                                const queueStatus = escapeHtml(candidate.queue_info.status || '');
+                                const queuePosition = candidate.queue_info.position 
+                                    ? `#${escapeHtml(candidate.queue_info.position)}` 
+                                    : '';
+                                    
+                                queueInfo = `
+                                    <div class="queue-info">
+                                        ${queueStatus}
+                                        ${queuePosition ? `<span class="queue-position">${queuePosition}</span>` : ''}
+                                    </div>`;
+                            }
+                            
+                            row.innerHTML = `
+                                <td>${candidate.id || '-'}</td>
+                                <td>${name}</td>
+                                <td>${regNo}</td>
+                                <td>
+                                    <span class="status-badge status-${status.toLowerCase()}">
+                                        ${status}
+                                    </span>
+                                    ${queueInfo}
+                                </td>
+                                <td>${position}</td>
+                                <td class="actions">
+                                    <button onclick="updateStatus(${candidate.id}, 'approved')" class="action-btn" title="Approve">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                    <button onclick="updateStatus(${candidate.id}, 'rejected')" class="action-btn" title="Reject">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                    <button onclick="updateStatus(${candidate.id}, 'hold')" class="action-btn" title="Hold">
+                                        <i class="fas fa-pause"></i>
+                                    </button>
+                                </td>
+                            `;
+                            
+                            tbody.appendChild(row);
+                        } catch (rowError) {
+                            console.error(`Error rendering candidate ${index}:`, rowError);
+                        }
+                    });
+                    
+                    console.log('Finished rendering candidates');
+                } catch (error) {
+                    console.error('Error in renderCandidates:', error);
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="6" style="color: #dc3545; text-align: center; padding: 20px;">
+                                <i class="fas fa-exclamation-circle"></i> Error displaying candidates
+                            </td>
+                        </tr>`;
+                }
+            }
+            
+            // Update candidate status
+            function updateStatus(candidateId, status) {
+                if (!confirm(`Are you sure you want to set status to ${status}?`)) {
+                    return;
+                }
+                
+                fetch(`/admin/candidates/${candidateId}/status`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ status })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        loadCandidates();
+                    } else {
+                        alert(data.error || 'Failed to update status');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error updating status:', error);
+                    alert('Error updating status. Please check the console for details.');
+                });
+            }
+            
+            // Toggle auto-refresh
+            function toggleAutoRefresh() {
+                const toggle = document.getElementById('autoRefreshToggle');
+                const status = document.getElementById('refreshStatus');
+                
+                if (toggle.checked) {
+                    // Start auto-refresh
+                    autoRefreshInterval = setInterval(loadCandidates, AUTO_REFRESH_INTERVAL);
+                    status.textContent = 'On';
+                    document.getElementById('refreshButton').innerHTML = '<i class="fas fa-sync-alt fa-spin"></i> Auto-refreshing';
+                } else {
+                    // Stop auto-refresh
+                    if (autoRefreshInterval) {
+                        clearInterval(autoRefreshInterval);
+                        autoRefreshInterval = null;
+                    }
+                    status.textContent = 'Off';
+                    document.getElementById('refreshButton').innerHTML = '<i class="fas fa-sync-alt"></i> Refresh List';
+                }
+            }
+            
+            // Search candidates
+            function searchCandidates() {
+                const searchTerm = document.getElementById('searchInput').value.trim();
+                if (searchTerm) {
+                    loadCandidates(searchTerm);
+                    document.getElementById('resetSearchBtn').style.display = 'inline-flex';
+                }
+            }
+        
+        // Reset search function is now available globally from script.js
+        
+    </script>
+    <script src="script.js" onload="console.log('script.js loaded')"></script>
+    <script>
+        // Initialize event listeners when the page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Admin page loaded');
+            
+            // Add a small delay to ensure all scripts are loaded
+            setTimeout(function() {
+                console.log('Checking for loadCandidates function...');
+                
+                // Initial load of candidates
+                if (typeof window.loadCandidates === 'function') {
+                    console.log('loadCandidates function found, calling it...');
+                    window.loadCandidates();
+                } else {
+                    console.error('loadCandidates function not found in window object');
+                    const tableBody = document.getElementById('tableBody');
+                    if (tableBody) {
+                        tableBody.innerHTML = `
+                            <tr>
+                                <td colspan="11" class="error">
+                                    Error: JavaScript not loaded correctly. Please refresh the page.
+                                    <div>Debug: loadCandidates not found</div>
+                                </td>
+                            </tr>`;
+                    }
+                }
+                
+                // Set up search input
+                const searchInput = document.getElementById('searchInput');
+                if (searchInput) {
+                    searchInput.addEventListener('keyup', function(event) {
+                        if (event.key === 'Enter') {
+                            if (typeof window.searchCandidates === 'function') {
+                                window.searchCandidates();
+                            } else {
+                                console.error('searchCandidates function not found');
+                            }
+                        }
+                    });
+                }
+            }, 100);
+        });
+    </script>
+</body>
+</html>
