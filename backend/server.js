@@ -39,14 +39,29 @@ const upload = multer({
 
 // Initialize Express app
 const app = express();
-const PORT = 4000;
+// Server will use PORT environment variable if available, otherwise default to 4000
 
 // Serve static files from uploads directory
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Enable CORS for all routes
+const allowedOrigins = [
+    'http://localhost:4000',
+    'https://candiddate-enroll.netlify.app',
+    'https://gate-program-production.up.railway.app'
+];
+
 app.use(cors({
-    origin: 'http://localhost:4000',
+    origin: function(origin, callback) {
+        // Allow requests with no origin (like mobile apps or curl requests)
+        if (!origin) return callback(null, true);
+        
+        if (allowedOrigins.indexOf(origin) === -1) {
+            const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
+            return callback(new Error(msg), false);
+        }
+        return callback(null, true);
+    },
     methods: ['GET', 'POST', 'PUT'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true
@@ -475,12 +490,18 @@ app.get('/check-status/:regNo', (req, res) => {
     });
 });
 
+// Health check endpoint
+app.get('/health', (req, res) => {
+    res.status(200).json({ status: 'ok' });
+});
+
 // Serve static files from the frontend directory
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 // Start server
-app.listen(PORT, () => {
-    console.log(`Server is running on http://localhost:${PORT}`);
+const PORT = process.env.PORT || 4000;
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server is running on port ${PORT}`);
 });
 
 // Handle unhandled promise rejections

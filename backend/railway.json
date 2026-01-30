@@ -1,0 +1,39 @@
+{
+  "$schema": "https://railway.app/railway.schema.json",
+  "build": {
+    "builder": "NIXPACKS",
+    "buildCommand": "npm install"
+  },
+  "deploy": {
+    "startCommand": "node server.js",
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 10
+  },
+  "checks": {
+    "timeout": 30
+  },
+  "probes": {
+    "liveness": {
+      "httpGet": {
+        "path": "/health",
+        "port": "$PORT"
+      },
+      "initialDelaySeconds": 10,
+      "timeoutSeconds": 5,
+      "periodSeconds": 10,
+      "successThreshold": 1,
+      "failureThreshold": 3
+    },
+    "readiness": {
+      "httpGet": {
+        "path": "/health",
+        "port": "$PORT"
+      },
+      "initialDelaySeconds": 20,
+      "timeoutSeconds": 5,
+      "periodSeconds": 10,
+      "successThreshold": 1,
+      "failureThreshold": 3
+    }
+  }
+}
